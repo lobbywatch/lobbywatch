@@ -2,7 +2,7 @@
 
 global $show_sql, $show_stacktrace;
 $show_sql = true;
-$show_stacktrace = true;
+$show_stacktrace = false;
 
 const SUPPORTED_DB_CHARS = '-a-zA-Z0-9_.äöüÄÖÜéèàÉÈâ%;,"\'';
 
@@ -421,7 +421,7 @@ function _lobbywatch_data_transformation($table, &$items) {
   }
 }
 
-function _lobbywatch_data_table_flat_list($table, $condition = '1', $json = true, $order_by = '', $join = '', $join_select = '') {
+function _lobbywatch_data_table_flat_list($table, $condition = '1', $json = true, $order_by = '', $join = '', $join_select = '', $args = []) {
   global $show_sql;
   $success = true;
   $message = '';
@@ -445,7 +445,7 @@ function _lobbywatch_data_table_flat_list($table, $condition = '1', $json = true
         _lobbywatch_data_filter_limit_SQL() .
         ';';
 
-    $result = db_query($sql, []);
+    $result = db_query($sql, $args);
 
     $items = _lobbywatch_data_clean_records($result);
 
@@ -816,13 +816,13 @@ function _lobbywatch_data_table_parlamentarier_aggregated_id($id, $json = true) 
 
     // load aggregated data only if main object is there
     if ($success) {
-      $in_kommissionen =  _lobbywatch_data_table_flat_list('in_kommission_liste', "in_kommission_liste.parlamentarier_id = $id", false);
+      $in_kommissionen =  _lobbywatch_data_table_flat_list('in_kommission_liste', "in_kommission_liste.parlamentarier_id = :id", false, '', '', '', [':id' => $id]);
       $aggregated['in_kommission'] = $in_kommissionen['data'];
       $message .= ' | ' . $in_kommissionen['message'];
       $sql .= ' | ' . $in_kommissionen['sql'];
       // $success = $success && $in_kommissionen['success'];
 
-      $interessenbindungen = _lobbywatch_data_table_flat_list('interessenbindung_liste', "interessenbindung_liste.parlamentarier_id = $id", false);
+      $interessenbindungen = _lobbywatch_data_table_flat_list('interessenbindung_liste', "interessenbindung_liste.parlamentarier_id = :id", false, '', '', '', [':id' => $id]);
       $aggregated['interessenbindungen'] = $interessenbindungen['data'];
       $message .= ' | ' . $interessenbindungen['message'];
       $sql .= ' | ' . $interessenbindungen['sql'];
@@ -839,13 +839,13 @@ function _lobbywatch_data_table_parlamentarier_aggregated_id($id, $json = true) 
         $last_modified_date_unix = max($last_modified_date_unix, max_attribute_in_array($verguetungen['data'], 'updated_date_unix'));
       }
 
-      $verguetungs_tranparenz = _lobbywatch_data_table_flat_list('parlamentarier_transparenz', "parlamentarier_transparenz.parlamentarier_id = $id", false);
+      $verguetungs_tranparenz = _lobbywatch_data_table_flat_list('parlamentarier_transparenz', "parlamentarier_transparenz.parlamentarier_id = :id", false, '', '', '', [':id' => $id]);
       $aggregated['verguetungs_tranparenz'] = $verguetungs_tranparenz['data'];
       $message .= ' | ' . $verguetungs_tranparenz['message'];
       $sql .= ' | ' . $verguetungs_tranparenz['sql'];
       // $success = $success && $interessenbindungen['success'];
 
-      $zutrittsberechtigungen = _lobbywatch_data_table_flat_list('zutrittsberechtigung', "zutrittsberechtigung.parlamentarier_id = $id", false);
+      $zutrittsberechtigungen = _lobbywatch_data_table_flat_list('zutrittsberechtigung', "zutrittsberechtigung.parlamentarier_id = :id", false, '', '', '', [':id' => $id]);
       $aggregated['zutrittsberechtigungen'] = $zutrittsberechtigungen['data'];
       $message .= ' | ' . $zutrittsberechtigungen['message'];
       $sql .= ' | ' . $zutrittsberechtigungen['sql'];
@@ -920,8 +920,8 @@ function _lobbywatch_data_table_organisation_aggregated_id($id, $json = true) {
     if ($success) {
       $beziehungen = _lobbywatch_data_table_flat_list(
         'organisation_beziehung',
-        "organisation_beziehung.organisation_id = $id OR organisation_beziehung.ziel_organisation_id = $id",
-        false
+        "organisation_beziehung.organisation_id = :id OR organisation_beziehung.ziel_organisation_id = :id2",
+        false, '', '', '', [':id' => $id, ':id2' => $id]
       );
 
       $aggregated['beziehungen'] = $beziehungen['data'];
@@ -946,7 +946,7 @@ function _lobbywatch_data_table_organisation_aggregated_id($id, $json = true) {
         }
       }
 
-      $parlamentarier =  _lobbywatch_data_table_flat_list('organisation_parlamentarier', "organisation_parlamentarier.organisation_id = $id", false);
+      $parlamentarier =  _lobbywatch_data_table_flat_list('organisation_parlamentarier', "organisation_parlamentarier.organisation_id = :id", false, '', '', '', [':id' => $id]);
       $aggregated['parlamentarier'] = $parlamentarier['data'];
       $message .= ' | ' . $parlamentarier['message'];
       $sql .= ' | ' . $parlamentarier['sql'];
@@ -959,7 +959,7 @@ function _lobbywatch_data_table_organisation_aggregated_id($id, $json = true) {
         _add_verguetungen($aggregated['parlamentarier'][$key], $verguetungen, $value['von'], $parlamentarier['data']['im_rat_seit']);
       }
 
-      $zutrittsberechtigung =  _lobbywatch_data_table_flat_list('organisation_zutrittsberechtigung', "organisation_zutrittsberechtigung.organisation_id = $id", false);
+      $zutrittsberechtigung =  _lobbywatch_data_table_flat_list('organisation_zutrittsberechtigung', "organisation_zutrittsberechtigung.organisation_id = :id", false, '', '', '', [':id' => $id]);
       $aggregated['zutrittsberechtigte'] = $zutrittsberechtigung['data'];
       $message .= ' | ' . $zutrittsberechtigung['message'];
       $sql .= ' | ' . $zutrittsberechtigung['sql'];
@@ -1030,7 +1030,7 @@ function _lobbywatch_data_table_organisation_aggregated_id($id, $json = true) {
 /** Add knowledge_articles of current language. The Drupal 7 translation system is used. */
 function _lobbywatch_add_wissensartikel($source_table, $id, &$aggregated, &$message, &$sql) {
   $lang = get_lang();
-  $knowledge_articles =  _lobbywatch_data_table_flat_list('wissensartikel_link', "wissensartikel_link.target_id = $id AND wissensartikel_link.target_table_name = '$source_table'", false, '', 'JOIN v_d7_node node ON node.tnid_nid = (SELECT tnid_nid FROM v_d7_node WHERE nid=wissensartikel_link.node_id) AND node.status=1' . ($lang ? " AND node.language = '$lang'" : ''), ', node.tnid_nid, node.language article_language, node.type article_type, node.status article_status, node.nid article_nid, node.title as article_title');
+  $knowledge_articles =  _lobbywatch_data_table_flat_list('wissensartikel_link', "wissensartikel_link.target_id = :id AND wissensartikel_link.target_table_name = :source_table", false, '', 'JOIN v_d7_node node ON node.tnid_nid = (SELECT tnid_nid FROM v_d7_node WHERE nid=wissensartikel_link.node_id) AND node.status=1' . ($lang ? " AND node.language = :lang" : ''), ', node.tnid_nid, node.language article_language, node.type article_type, node.status article_status, node.nid article_nid, node.title as article_title', [':id' => $id, ':source_table' => $source_table] + ($lang ? [':lang' => $lang] : []));
   $aggregated['knowledge_articles'] = $knowledge_articles['data'];
   $message .= ' | ' . $knowledge_articles['message'];
   $sql .= ' | ' . $knowledge_articles['sql'];
@@ -1057,8 +1057,8 @@ function _lobbywatch_data_table_interessengruppe_aggregated_id($id, $json = true
     if ($success) {
       $organisationen = _lobbywatch_data_table_flat_list(
         'organisation',
-        "organisation.interessengruppe_id = $id OR organisation.interessengruppe2_id = $id OR organisation.interessengruppe3_id = $id",
-        false
+        "organisation.interessengruppe_id = :id OR organisation.interessengruppe2_id = :id2 OR organisation.interessengruppe3_id = :id3",
+        false, '', '', '', [':id' => $id, ':id2' => $id, ':id3' => $id]
       );
 
       $aggregated['organisationen'] = $organisationen['data'];
@@ -1203,8 +1203,8 @@ function _lobbywatch_data_table_branche_aggregated_id($id, $json = true) {
       // interessengruppe
       $interessengruppe = _lobbywatch_data_table_flat_list(
         'interessengruppe',
-        "interessengruppe.branche_id = $id",
-        false
+        "interessengruppe.branche_id = :id",
+        false, '', '', '', [':id' => $id]
       );
 
       $aggregated['interessengruppe'] = $interessengruppe['data'];
@@ -1226,8 +1226,8 @@ function _lobbywatch_data_table_branche_aggregated_id($id, $json = true) {
       // organisations
       $organisationen = _lobbywatch_data_table_flat_list(
         'organisation',
-        "organisation.interessengruppe_branche_id = $id OR organisation.interessengruppe2_branche_id = $id OR organisation.interessengruppe3_branche_id = $id",
-        false
+        "organisation.interessengruppe_branche_id = :id OR organisation.interessengruppe2_branche_id = :id2 OR organisation.interessengruppe3_branche_id = :id3",
+        false, '', '', '', [':id' => $id, ':id2' => $id, ':id3' => $id]
       );
 
       $aggregated['organisationen'] = $organisationen['data'];
@@ -1458,6 +1458,10 @@ function _lobbywatch_data_router($path = '', $version = '', $data_type = '', $ca
   //       'skip_hook_init' => TRUE,
   //     );
   //   }
+
+  if ($respone_object === 'id' && !ctype_digit((string) $parameter)) {
+    _lobbywatch_data_json_404();
+  }
 
   lobbywatch_set_lang(_lobbywatch_data_get_lang());
 
